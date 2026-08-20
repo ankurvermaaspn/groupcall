@@ -1,0 +1,965 @@
+ <!DOCTYPE html>             
+<html lang="hi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Group Call + Screen Share</title>
+    <!-- PeerJS library -->
+    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+    <style>
+        /* ---------- CSS ---------- */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body {
+            background: #1a1a2e;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+        .container {
+            max-width: 1300px;
+            width: 100%;
+            background: #16213e;
+            border-radius: 32px;
+            padding: 24px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
+        }
+        h1 {
+            color: #e0e0e0;
+            font-weight: 500;
+            font-size: 1.7rem;
+            letter-spacing: 1px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        h1 small {
+            font-size: 0.9rem;
+            color: #7a8bb5;
+            font-weight: 300;
+            margin-left: auto;
+        }
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+            background: #0f3460;
+            padding: 18px 20px;
+            border-radius: 60px;
+            margin-bottom: 28px;
+            align-items: center;
+            justify-content: center;
+        }
+        .controls input {
+            flex: 1 1 200px;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 40px;
+            font-size: 1rem;
+            background: #1a1a40;
+            color: #f0f0f0;
+            outline: 2px solid transparent;
+            transition: 0.2s;
+            min-width: 150px;
+        }
+        .controls input:focus {
+            outline-color: #4e9eff;
+            background: #222255;
+        }
+        .controls button {
+            padding: 12px 28px;
+            border: none;
+            border-radius: 40px;
+            background: #4e9eff;
+            color: white;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 4px 12px rgba(78, 158, 255, 0.3);
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            letter-spacing: 0.5px;
+            flex: 0 1 auto;
+        }
+        .controls button:hover {
+            background: #6aafff;
+            transform: scale(1.02);
+            box-shadow: 0 6px 16px rgba(78, 158, 255, 0.5);
+        }
+        .controls button.danger {
+            background: #e94560;
+            box-shadow: 0 4px 12px rgba(233, 69, 96, 0.3);
+        }
+        .controls button.danger:hover {
+            background: #ff6b81;
+        }
+        .controls button.success {
+            background: #2ed573;
+            box-shadow: 0 4px 12px rgba(46, 213, 115, 0.3);
+        }
+        .controls button.success:hover {
+            background: #7bed9f;
+        }
+        .controls button.whatsapp {
+            background: #25D366;
+            box-shadow: 0 4px 12px rgba(37, 211, 102, 0.3);
+        }
+        .controls button.whatsapp:hover {
+            background: #34e87a;
+        }
+        .controls button:disabled {
+            opacity: 0.5;
+            pointer-events: none;
+            filter: grayscale(0.5);
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+            gap: 20px;
+            margin-top: 10px;
+        }
+        .video-card {
+            background: #0f1b33;
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+            border: 2px solid #2a3a66;
+            transition: 0.2s;
+            position: relative;
+            aspect-ratio: 4 / 3;
+            display: flex;
+            flex-direction: column;
+        }
+        .video-card:hover {
+            border-color: #4e9eff;
+        }
+        .video-card video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            background: #0a0a1a;
+            display: block;
+        }
+        .video-card .label {
+            position: absolute;
+            bottom: 10px;
+            left: 12px;
+            background: rgba(0, 0, 0, 0.7);
+            backdrop-filter: blur(6px);
+            padding: 6px 16px;
+            border-radius: 40px;
+            color: #ddd;
+            font-size: 0.85rem;
+            font-weight: 500;
+            border: 1px solid #4a5a7a;
+            pointer-events: none;
+        }
+        .video-card .label i {
+            font-style: normal;
+            display: inline-block;
+            margin-right: 6px;
+        }
+        .status-bar {
+            margin-top: 24px;
+            color: #8a9bb5;
+            text-align: center;
+            font-size: 0.95rem;
+            border-top: 1px solid #2a3a66;
+            padding-top: 18px;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        .status-bar span {
+            background: #0f1b33;
+            padding: 6px 18px;
+            border-radius: 40px;
+            border: 1px solid #2a3a66;
+        }
+        .status-bar .badge {
+            color: #b0c4ff;
+        }
+        .share-options {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: 15px;
+        }
+        .share-options button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 30px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.95rem;
+        }
+        .share-options button:hover {
+            transform: scale(1.05);
+        }
+        .whatsapp-share {
+            background: #25D366;
+            color: white;
+        }
+        .whatsapp-share:hover {
+            background: #34e87a;
+        }
+        .copy-link {
+            background: #4e9eff;
+            color: white;
+        }
+        .copy-link:hover {
+            background: #6aafff;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal.active {
+            display: flex;
+        }
+        .modal-content {
+            background: #16213e;
+            padding: 30px;
+            border-radius: 20px;
+            max-width: 400px;
+            width: 90%;
+            text-align: center;
+            color: white;
+        }
+        .modal-content h2 {
+            margin-bottom: 20px;
+            color: #4e9eff;
+        }
+        .modal-content input {
+            width: 100%;
+            padding: 12px;
+            border-radius: 10px;
+            border: none;
+            background: #1a1a40;
+            color: white;
+            margin: 10px 0;
+            font-size: 1rem;
+        }
+        .modal-content .btn-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 20px;
+        }
+        .modal-content .btn-group button {
+            padding: 10px 25px;
+            border: none;
+            border-radius: 30px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .modal-content .btn-group .primary {
+            background: #4e9eff;
+            color: white;
+        }
+        .modal-content .btn-group .secondary {
+            background: #e94560;
+            color: white;
+        }
+        @media (max-width: 600px) {
+            .controls {
+                border-radius: 28px;
+                padding: 14px;
+            }
+            .controls input {
+                min-width: 120px;
+            }
+            .grid {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+        @media (max-width: 420px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>
+            📡 Group Call + Screen Share
+            <small>PeerJS · WebRTC</small>
+        </h1>
+
+        <!-- Controls -->
+        <div class="controls">
+            <input type="text" id="roomIdInput" placeholder="Room ID (jaise: myroom)" value="group123" />
+            <button id="joinBtn">🔗 Join / Create Room</button>
+            <button id="shareScreenBtn" class="success">🖥️ Share Screen</button>
+            <button id="stopShareBtn" class="danger" disabled>⛔ Stop Share</button>
+            <button id="leaveBtn" class="danger">🚪 Leave Room</button>
+        </div>
+
+        <!-- Share Options -->
+        <div class="share-options" id="shareOptions" style="display: none;">
+            <button class="whatsapp-share" id="whatsappShareBtn">📱 WhatsApp पर Share करें</button>
+            <button class="copy-link" id="copyLinkBtn">📋 Link Copy करें</button>
+            <button class="copy-link" id="sharePeerIdBtn">🆔 Peer ID Share करें</button>
+        </div>
+
+        <!-- Video Grid -->
+        <div id="videoGrid" class="grid"></div>
+
+        <!-- Status -->
+        <div class="status-bar">
+            <span>🆔 <span id="myPeerIdDisplay">(not connected)</span></span>
+            <span>👥 <span id="participantCount">0</span> participants</span>
+            <span class="badge" id="connectionStatus">⚪ Disconnected</span>
+        </div>
+    </div>
+
+    <!-- WhatsApp Share Modal -->
+    <div class="modal" id="whatsappModal">
+        <div class="modal-content">
+            <h2>📱 WhatsApp पर Share करें</h2>
+            <p style="margin-bottom: 15px;">नीचे दिए गए लिंक को WhatsApp पर भेजें:</p>
+            <input type="text" id="shareLinkInput" readonly />
+            <div class="btn-group">
+                <button class="primary" id="openWhatsAppBtn">WhatsApp खोलें</button>
+                <button class="secondary" id="closeModalBtn">बंद करें</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ---------- JAVASCRIPT ----------
+        (function() {
+            'use strict';
+
+            // --- DOM refs ---
+            const grid = document.getElementById('videoGrid');
+            const roomInput = document.getElementById('roomIdInput');
+            const joinBtn = document.getElementById('joinBtn');
+            const shareBtn = document.getElementById('shareScreenBtn');
+            const stopShareBtn = document.getElementById('stopShareBtn');
+            const leaveBtn = document.getElementById('leaveBtn');
+            const myPeerIdSpan = document.getElementById('myPeerIdDisplay');
+            const participantCountSpan = document.getElementById('participantCount');
+            const connectionStatusSpan = document.getElementById('connectionStatus');
+            const shareOptions = document.getElementById('shareOptions');
+            const whatsappShareBtn = document.getElementById('whatsappShareBtn');
+            const copyLinkBtn = document.getElementById('copyLinkBtn');
+            const sharePeerIdBtn = document.getElementById('sharePeerIdBtn');
+            const whatsappModal = document.getElementById('whatsappModal');
+            const shareLinkInput = document.getElementById('shareLinkInput');
+            const openWhatsAppBtn = document.getElementById('openWhatsAppBtn');
+            const closeModalBtn = document.getElementById('closeModalBtn');
+
+            // --- State ---
+            let peer = null;
+            let currentRoom = null;
+            let localStream = null;
+            let screenStream = null;
+            let isScreenSharing = false;
+            let isHost = false;
+            const peers = {};
+            let roomConnections = {};
+
+            // --- Helper: update participant count ---
+            function updateParticipantCount() {
+                const count = Object.keys(peers).length;
+                participantCountSpan.textContent = count;
+            }
+
+            // --- Helper: create video element for a peer ---
+            function createVideoElement(peerId, stream, isLocal = false) {
+                const card = document.createElement('div');
+                card.className = 'video-card';
+                card.dataset.peerId = peerId;
+
+                const video = document.createElement('video');
+                video.srcObject = stream;
+                video.autoplay = true;
+                video.playsInline = true;
+                if (!isLocal) {
+                    video.muted = false;
+                } else {
+                    video.muted = true;
+                }
+
+                const label = document.createElement('div');
+                label.className = 'label';
+                label.textContent = isLocal ? '📹 You' : `👤 ${peerId.slice(0,8)}`;
+                if (isLocal && isScreenSharing) {
+                    label.textContent = '🖥️ You (Screen)';
+                }
+
+                card.appendChild(video);
+                card.appendChild(label);
+                grid.appendChild(card);
+                return { card, video };
+            }
+
+            // --- Remove video card by peerId ---
+            function removeVideoCard(peerId) {
+                const card = grid.querySelector(`.video-card[data-peer-id="${peerId}"]`);
+                if (card) card.remove();
+            }
+
+            // --- Update local video label ---
+            function updateLocalLabel(isScreen) {
+                const localCard = grid.querySelector('.video-card[data-peer-id="local"]');
+                if (localCard) {
+                    const label = localCard.querySelector('.label');
+                    if (label) {
+                        label.textContent = isScreen ? '🖥️ You (Screen)' : '📹 You';
+                    }
+                }
+            }
+
+            // --- Display local stream ---
+            function showLocalStream(stream) {
+                const existing = grid.querySelector('.video-card[data-peer-id="local"]');
+                if (existing) existing.remove();
+
+                const { card, video } = createVideoElement('local', stream, true);
+                card.dataset.local = 'true';
+                video.muted = true;
+            }
+
+            // --- Get local media ---
+            async function getLocalMedia() {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({
+                        video: { width: { ideal: 640 }, height: { ideal: 480 } },
+                        audio: true
+                    });
+                    return stream;
+                } catch (err) {
+                    console.error('getUserMedia error:', err);
+                    alert('Camera/Mic access denied. Please allow permissions.');
+                    return null;
+                }
+            }
+
+            // --- Get screen share stream ---
+            async function getScreenStream() {
+                try {
+                    const stream = await navigator.mediaDevices.getDisplayMedia({
+                        video: { cursor: 'always' },
+                        audio: false
+                    });
+                    return stream;
+                } catch (err) {
+                    console.error('getDisplayMedia error:', err);
+                    alert('Screen share cancelled or not supported.');
+                    return null;
+                }
+            }
+
+            // --- Generate share link ---
+            function generateShareLink(peerId, roomId) {
+                const url = window.location.href.split('?')[0];
+                return `${url}?room=${roomId}&peer=${peerId}`;
+            }
+
+            // --- Show share options ---
+            function showShareOptions(peerId, roomId) {
+                shareOptions.style.display = 'flex';
+                const link = generateShareLink(peerId, roomId);
+                
+                whatsappShareBtn.onclick = function() {
+                    const whatsappLink = `https://wa.me/?text=${encodeURIComponent(
+                        `🎥 Group Call में शामिल हों!\nRoom ID: ${roomId}\nPeer ID: ${peerId}\nलिंक: ${link}`
+                    )}`;
+                    window.open(whatsappLink, '_blank');
+                };
+
+                copyLinkBtn.onclick = function() {
+                    navigator.clipboard.writeText(link).then(() => {
+                        alert('✅ Link copy हो गया!');
+                    }).catch(() => {
+                        prompt('Link copy करें:', link);
+                    });
+                };
+
+                sharePeerIdBtn.onclick = function() {
+                    const peerIdText = `Peer ID: ${peerId}\nRoom: ${roomId}`;
+                    navigator.clipboard.writeText(peerIdText).then(() => {
+                        alert('✅ Peer ID copy हो गया!');
+                    }).catch(() => {
+                        prompt('Peer ID copy करें:', peerIdText);
+                    });
+                };
+            }
+
+            // --- Replace local track with screen ---
+            async function replaceLocalTrackWithScreen() {
+                if (!peer) return;
+                if (isScreenSharing) return;
+
+                const screenStream = await getScreenStream();
+                if (!screenStream) return;
+
+                const screenTrack = screenStream.getVideoTracks()[0];
+                if (!screenTrack) {
+                    alert('No video track in screen stream');
+                    return;
+                }
+
+                screenStream._screenTrack = screenTrack;
+
+                if (!localStream) {
+                    const camStream = await getLocalMedia();
+                    if (!camStream) return;
+                    localStream = camStream;
+                }
+
+                const videoTracks = localStream.getVideoTracks();
+                if (videoTracks.length > 0) {
+                    localStream.removeTrack(videoTracks[0]);
+                }
+                localStream.addTrack(screenTrack);
+
+                showLocalStream(localStream);
+                isScreenSharing = true;
+                screenStream._isScreen = true;
+                window._screenStream = screenStream;
+
+                updateLocalLabel(true);
+
+                const peerIds = Object.keys(peers);
+                for (const pid of peerIds) {
+                    const peerData = peers[pid];
+                    if (peerData.call) {
+                        peerData.call.close();
+                        const newCall = peer.call(pid, localStream);
+                        setupCallEvents(newCall, pid);
+                        peerData.call = newCall;
+                    }
+                }
+
+                shareBtn.disabled = true;
+                stopShareBtn.disabled = false;
+            }
+
+            // --- Stop screen share ---
+            async function stopScreenShare() {
+                if (!isScreenSharing) return;
+                if (!localStream) return;
+
+                if (window._screenStream) {
+                    const tracks = window._screenStream.getTracks();
+                    tracks.forEach(t => t.stop());
+                    window._screenStream = null;
+                }
+
+                const camStream = await getLocalMedia();
+                if (!camStream) return;
+
+                const oldAudioTracks = localStream.getAudioTracks();
+                const newStream = new MediaStream();
+                if (oldAudioTracks.length > 0) {
+                    newStream.addTrack(oldAudioTracks[0]);
+                }
+                const camVideoTracks = camStream.getVideoTracks();
+                if (camVideoTracks.length > 0) {
+                    newStream.addTrack(camVideoTracks[0]);
+                }
+                if (oldAudioTracks.length === 0) {
+                    const aud = camStream.getAudioTracks();
+                    if (aud.length > 0) newStream.addTrack(aud[0]);
+                }
+
+                localStream.getTracks().forEach(t => {
+                    if (t.kind !== 'audio') t.stop();
+                });
+
+                localStream = newStream;
+                showLocalStream(localStream);
+                isScreenSharing = false;
+                updateLocalLabel(false);
+
+                const peerIds = Object.keys(peers);
+                for (const pid of peerIds) {
+                    const peerData = peers[pid];
+                    if (peerData.call) {
+                        peerData.call.close();
+                        const newCall = peer.call(pid, localStream);
+                        setupCallEvents(newCall, pid);
+                        peerData.call = newCall;
+                    }
+                }
+
+                shareBtn.disabled = false;
+                stopShareBtn.disabled = true;
+            }
+
+            // --- Setup call event listeners ---
+            function setupCallEvents(call, peerId) {
+                call.on('stream', (remoteStream) => {
+                    let existing = peers[peerId];
+                    if (existing) {
+                        if (existing.videoElement) {
+                            existing.videoElement.srcObject = remoteStream;
+                        }
+                        existing.stream = remoteStream;
+                    } else {
+                        const { card, video } = createVideoElement(peerId, remoteStream, false);
+                        peers[peerId] = {
+                            call: call,
+                            stream: remoteStream,
+                            videoElement: video,
+                            card: card
+                        };
+                        updateParticipantCount();
+                    }
+                });
+
+                call.on('close', () => {
+                    if (peers[peerId]) {
+                        const data = peers[peerId];
+                        if (data.card) data.card.remove();
+                        delete peers[peerId];
+                        updateParticipantCount();
+                    }
+                });
+
+                call.on('error', (err) => {
+                    console.warn('Call error with', peerId, err);
+                    if (peers[peerId]) {
+                        const data = peers[peerId];
+                        if (data.card) data.card.remove();
+                        delete peers[peerId];
+                        updateParticipantCount();
+                    }
+                });
+            }
+
+            // --- Answer incoming call ---
+            function answerCall(call) {
+                const peerId = call.peer;
+                if (!localStream) {
+                    getLocalMedia().then(stream => {
+                        if (stream) {
+                            localStream = stream;
+                            showLocalStream(localStream);
+                            call.answer(localStream);
+                        }
+                    });
+                    return;
+                }
+                call.answer(localStream);
+                setupCallEvents(call, peerId);
+            }
+
+            // --- Connect to room hub ---
+            function connectToRoomHub(roomId, peerInstance) {
+                const hubId = 'room-' + roomId;
+                const conn = peerInstance.connect(hubId, {
+                    reliable: true
+                });
+
+                conn.on('open', () => {
+                    console.log('Connected to room hub:', hubId);
+                    conn.send({
+                        type: 'join',
+                        peerId: peerInstance.id,
+                        roomId: roomId
+                    });
+                });
+
+                conn.on('data', (data) => {
+                    if (data.type === 'peer-list') {
+                        // Received list of peers from hub
+                        const peerList = data.peers || [];
+                        console.log('Received peer list:', peerList);
+                        // Call all peers except self
+                        peerList.forEach(pid => {
+                            if (pid !== peerInstance.id && !peers[pid]) {
+                                const call = peerInstance.call(pid, localStream);
+                                setupCallEvents(call, pid);
+                                peers[pid] = { call: call, stream: null, videoElement: null, card: null };
+                                updateParticipantCount();
+                            }
+                        });
+                    } else if (data.type === 'new-peer') {
+                        // New peer joined
+                        const newPeerId = data.peerId;
+                        if (newPeerId !== peerInstance.id && !peers[newPeerId]) {
+                            const call = peerInstance.call(newPeerId, localStream);
+                            setupCallEvents(call, newPeerId);
+                            peers[newPeerId] = { call: call, stream: null, videoElement: null, card: null };
+                            updateParticipantCount();
+                        }
+                    } else if (data.type === 'peer-left') {
+                        // Peer left
+                        const leftPeerId = data.peerId;
+                        if (peers[leftPeerId]) {
+                            const peerData = peers[leftPeerId];
+                            if (peerData.card) peerData.card.remove();
+                            delete peers[leftPeerId];
+                            updateParticipantCount();
+                        }
+                    }
+                });
+
+                conn.on('close', () => {
+                    console.log('Disconnected from room hub');
+                });
+
+                return conn;
+            }
+
+            // --- Create room hub ---
+            function createRoomHub(roomId, peerInstance) {
+                const hubId = 'room-' + roomId;
+                // Check if hub already exists by trying to connect
+                const testConn = peerInstance.connect(hubId);
+                let timeoutId = setTimeout(() => {
+                    // No response, create hub
+                    console.log('Creating room hub:', hubId);
+                    const hubPeer = new Peer(hubId, {
+                        debug: 2,
+                    });
+
+                    hubPeer.on('open', (id) => {
+                        console.log('Room hub created:', id);
+                        isHost = true;
+                        // Store hub peer reference
+                        window._hubPeer = hubPeer;
+                        // Now connect to hub
+                        connectToRoomHub(roomId, peerInstance);
+                    });
+
+                    hubPeer.on('connection', (conn) => {
+                        console.log('Hub: New connection from', conn.peer);
+                        // Store connection
+                        if (!roomConnections[conn.peer]) {
+                            roomConnections[conn.peer] = conn;
+                        }
+
+                        conn.on('data', (data) => {
+                            if (data.type === 'join') {
+                                const newPeerId = data.peerId;
+                                // Add to list
+                                const allPeers = Object.keys(roomConnections);
+                                // Broadcast updated list to all connected peers
+                                Object.keys(roomConnections).forEach(pid => {
+                                    try {
+                                        roomConnections[pid].send({
+                                            type: 'peer-list',
+                                            peers: allPeers
+                                        });
+                                    } catch (e) {}
+                                });
+                                // Notify all about new peer
+                                Object.keys(roomConnections).forEach(pid => {
+                                    if (pid !== newPeerId) {
+                                        try {
+                                            roomConnections[pid].send({
+                                                type: 'new-peer',
+                                                peerId: newPeerId
+                                            });
+                                        } catch (e) {}
+                                    }
+                                });
+                            }
+                        });
+
+                        conn.on('close', () => {
+                            const leftPeerId = conn.peer;
+                            delete roomConnections[leftPeerId];
+                            // Notify all
+                            Object.keys(roomConnections).forEach(pid => {
+                                try {
+                                    roomConnections[pid].send({
+                                        type: 'peer-left',
+                                        peerId: leftPeerId
+                                    });
+                                } catch (e) {}
+                            });
+                        });
+                    });
+
+                    hubPeer.on('error', (err) => {
+                        console.error('Hub error:', err);
+                    });
+
+                }, 3000);
+
+                testConn.on('open', () => {
+                    // Hub exists, just connect
+                    clearTimeout(timeoutId);
+                    console.log('Hub already exists, connecting...');
+                    connectToRoomHub(roomId, peerInstance);
+                });
+
+                testConn.on('error', () => {
+                    // Error connecting, will create hub via timeout
+                });
+            }
+
+            // --- Join / Create Room ---
+            async function joinRoom() {
+                const roomId = roomInput.value.trim() || 'group123';
+                currentRoom = roomId;
+
+                if (peer) {
+                    peer.destroy();
+                    peer = null;
+                }
+
+                // Clear
+                grid.innerHTML = '';
+                Object.keys(peers).forEach(key => delete peers[key]);
+                roomConnections = {};
+                updateParticipantCount();
+                shareOptions.style.display = 'none';
+
+                const randomId = 'user-' + Math.random().toString(36).substring(2, 8);
+                peer = new Peer(randomId, {
+                    debug: 2,
+                });
+
+                myPeerIdSpan.textContent = randomId;
+                connectionStatusSpan.textContent = '🟡 Connecting...';
+                connectionStatusSpan.style.color = '#f1c40f';
+
+                const stream = await getLocalMedia();
+                if (!stream) {
+                    connectionStatusSpan.textContent = '❌ No media';
+                    connectionStatusSpan.style.color = '#e74c3c';
+                    return;
+                }
+                localStream = stream;
+                showLocalStream(localStream);
+
+                peer.on('open', (id) => {
+                    myPeerIdSpan.textContent = id;
+                    connectionStatusSpan.textContent = '🟢 Connected';
+                    connectionStatusSpan.style.color = '#2ecc71';
+
+                    // Show share options
+                    showShareOptions(id, roomId);
+
+                    // Connect to room hub
+                    createRoomHub(roomId, peer);
+
+                    // Also listen for incoming calls
+                    peer.on('call', (call) => {
+                        answerCall(call);
+                    });
+                });
+
+                peer.on('error', (err) => {
+                    console.error('Peer error:', err);
+                    connectionStatusSpan.textContent = '⚠️ Error';
+                    connectionStatusSpan.style.color = '#e74c3c';
+                });
+
+                peer.on('disconnected', () => {
+                    connectionStatusSpan.textContent = '🔴 Disconnected';
+                    connectionStatusSpan.style.color = '#e74c3c';
+                });
+            }
+
+            // --- Leave Room ---
+            function leaveRoom() {
+                if (peer) {
+                    peer.destroy();
+                    peer = null;
+                }
+                if (window._hubPeer) {
+                    window._hubPeer.destroy();
+                    window._hubPeer = null;
+                }
+                if (localStream) {
+                    localStream.getTracks().forEach(t => t.stop());
+                    localStream = null;
+                }
+                if (window._screenStream) {
+                    window._screenStream.getTracks().forEach(t => t.stop());
+                    window._screenStream = null;
+                }
+                grid.innerHTML = '';
+                Object.keys(peers).forEach(key => delete peers[key]);
+                roomConnections = {};
+                updateParticipantCount();
+                shareOptions.style.display = 'none';
+                isScreenSharing = false;
+                shareBtn.disabled = false;
+                stopShareBtn.disabled = true;
+                myPeerIdSpan.textContent = '(not connected)';
+                connectionStatusSpan.textContent = '⚪ Disconnected';
+                connectionStatusSpan.style.color = '#8a9bb5';
+                currentRoom = null;
+            }
+
+            // --- Event Listeners ---
+            joinBtn.addEventListener('click', joinRoom);
+            leaveBtn.addEventListener('click', leaveRoom);
+            shareBtn.addEventListener('click', replaceLocalTrackWithScreen);
+            stopShareBtn.addEventListener('click', stopScreenShare);
+
+            // Modal events
+            closeModalBtn.addEventListener('click', () => {
+                whatsappModal.classList.remove('active');
+            });
+
+            openWhatsAppBtn.addEventListener('click', () => {
+                const link = shareLinkInput.value;
+                if (link) {
+                    window.open(`https://wa.me/?text=${encodeURIComponent(link)}`, '_blank');
+                }
+            });
+
+            // Close modal on outside click
+            whatsappModal.addEventListener('click', (e) => {
+                if (e.target === whatsappModal) {
+                    whatsappModal.classList.remove('active');
+                }
+            });
+
+            // Auto-join on page load if room/peer params present
+            window.addEventListener('load', () => {
+                const params = new URLSearchParams(window.location.search);
+                const room = params.get('room');
+                const peerId = params.get('peer');
+                if (room) {
+                    roomInput.value = room;
+                    joinRoom();
+                }
+            });
+
+            // Keyboard shortcut: Enter to join
+            roomInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') {
+                    joinBtn.click();
+                }
+            });
+
+        })();
+    </script>
+</body>
+</html>
